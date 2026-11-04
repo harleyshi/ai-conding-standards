@@ -1,0 +1,70 @@
+// ABOUTME: 本文件是 AI Coding 的 Jenkins 门禁 pipeline
+// ABOUTME: 定义编译、测试、静态扫描、密钥扫描、测试防作弊五道门禁
+//
+// 平台说明：以下用 sh（Linux agent）。若公司 Jenkins agent 是 Windows，
+// 将 sh 改为 bat、mvn 改为 mvn.cmd。
+
+pipeline {
+    agent any
+
+    options {
+        timeout(time: 30, unit: 'MINUTES')
+        disableConcurrentBuilds()
+    }
+
+    environment {
+        MAVEN_OPTS = '-Dfile.encoding=UTF-8'
+    }
+
+    stages {
+        stage('编译（强制 clean）') {
+            steps {
+                // clean compile 避免增量编译假绿（改了代码却跑旧 class）
+                sh 'mvn clean compile'
+            }
+        }
+
+        stage('单元测试') {
+            steps {
+                sh 'mvn test'
+            }
+        }
+
+        stage('静态扫描') {
+            steps {
+                // 需预先配置 SonarQube server 与凭据；未配置时可注释本阶段
+                sh 'mvn sonar:sonar -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.login=$SONAR_TOKEN'
+            }
+        }
+
+        stage('密钥扫描') {
+            steps {
+                // 需预先在 Jenkins agent 安装 gitleaks
+                sh 'gitleaks detect --source . --report-format json --report-path gitleaks-report.json -v'
+            }
+        }
+
+        stage('测试防作弊检查') {
+            steps {
+                script {
+                    // 检查是否删除了测试文件（违反 constitution「测试不可造假」）
+                    // 注意：main 为目标分支名，按公司约定调整
+                    def deletedTests = sh(
+                        script: "git diff --diff-filter=D --name-only origin/main...HEAD -- 'src/test/**'",
+                        returnStdout: true
+                    ).trim()
+                    if (deletedTests) {
+                        error("检测到删除测试文件，违反 constitution「测试不可造假」原则：\n${deletedTests}")
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            // 归档测试报告
+            junit allowEmptyResults: true, testResults: '**/target/surefire-reports/*.xml'
+        }
+    }
+}
