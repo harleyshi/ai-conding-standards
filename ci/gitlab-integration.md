@@ -1,10 +1,21 @@
 # GitLab 集成说明
 
-本文档说明如何把 AI Coding 流程接入公司现有 GitLab。分四部分：需求提交、Webhook 触发、MR 分支保护、部署步骤。
+本文档说明如何把 AI Coding 流程接入公司现有 GitLab。共五部分，分两个阶段落地：
+
+| 节 | 内容 | 阶段 |
+|---|---|---|
+| 1. 需求提交：Issue 模板 | 提需求入口 | 阶段 1（现在配） |
+| 2. Webhook 触发 Agent 流程 | 自动触发编排层 | 阶段 2（未来配） |
+| 3. MR 分支保护与审批 | main 保护 + MR 审批 | 阶段 1（现在配） |
+| 4. 关联关系 | Issue↔MR↔Commit 留痕 | 阶段 1（现在配） |
+| 5. 部署步骤清单 | 落地 checklist | 阶段 1（现在配） |
+
+> **阶段 1**：当前阶段，胶水脚本以手动/脚本方式触发，需配好 Issue 模板、分支保护、关联约定。
+> **阶段 2**：编排层落地后接入，Webhook 自动触发 AI 流程，现在不用配。
 
 ---
 
-## 1. 需求提交：Issue 模板
+## 1. 需求提交：Issue 模板（阶段 1）
 
 在仓库根创建 `.gitlab/issue_templates/需求.md`，内容如下：
 
@@ -39,7 +50,7 @@
 
 ---
 
-## 2. Webhook 触发 Agent 流程
+## 2. Webhook 触发 Agent 流程（阶段 2）
 
 **触发链路设计**：
 
@@ -62,7 +73,7 @@ agent_runner 生成 spec.md → 提交回仓库 → 关联 Issue
 
 ---
 
-## 3. MR 分支保护与审批
+## 3. MR 分支保护与审批（阶段 1）
 
 在 `项目设置 → 仓库 → Protected branches` 配置：
 
@@ -89,7 +100,7 @@ AI review（独立会话）+ 人工 review
 
 ---
 
-## 4. 关联关系（Issue ↔ MR ↔ Commit）
+## 4. 关联关系（Issue ↔ MR ↔ Commit）（阶段 1）
 
 靠 GitLab 原生能力承载，无需自建追踪表：
 
@@ -97,16 +108,16 @@ AI review（独立会话）+ 人工 review
 |---|---|
 | Issue ↔ MR | MR 描述里 `Closes #<issue号>` |
 | MR ↔ Commit | GitLab 自动关联 |
-| 需求资产（spec/tasks） | 提交到仓库的 `.ai-dev/` 目录，随 MR 一起评审 |
+| 需求资产（spec/tasks/plan） | 提交到仓库的 `specs/{年-月}/{月-日}-#{issue号}-{需求名}/` 目录，随 MR 一起评审 |
 
-配合 `traceability.md`（单一事实源）实现需求到代码的双向追踪。
+核心关联（代码 ↔ 测试 ↔ 需求）由覆盖率映射 + Issue 自动派生；`traceability.md` 为可选人工摘要。
 
 ---
 
-## 5. 部署步骤清单
+## 5. 部署步骤清单（阶段 1）
 
 1. **Jenkins**：将 `Jenkinsfile` 放到仓库根，新建 Pipeline 任务指向该文件；
 2. **前置工具**：在 Jenkins agent 安装 gitleaks、配置 SonarQube server 凭据（未配置可先注释对应 stage）；
 3. **GitLab**：按本文档第 1、3 节配置 issue 模板和分支保护；
-4. **Webhook**：待编排层就绪后按第 2 节接入；
+4. **Webhook（阶段 2）**：待编排层就绪后按第 2 节接入；
 5. **验证**：提交一个测试 MR，确认 pipeline 五道门禁全部执行、删除测试文件会被拦截。

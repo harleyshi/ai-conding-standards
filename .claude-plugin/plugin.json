@@ -1,0 +1,9 @@
+{
+  "name": "ai-coding-standards",
+  "version": "0.1.0",
+  "description": "团队 AI Coding 标准与需求落地流程：spec→人工确认→影响范围评估→plan/tasks→编码→测试→评审",
+  "author": {
+    "name": "harley.shi",
+    "email": "harley_shi7@163.com"
+  }
+}
